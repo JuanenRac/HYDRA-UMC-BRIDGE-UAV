@@ -18,12 +18,12 @@ false` and carries the reason. Nothing here talks to the network; `wait_for_capt
 
 from __future__ import annotations
 
-import math
 import time
 from typing import Callable, Mapping
 
 from .mavlink_transport import _is_real_number
 from .settings import CameraSettings
+from hydra_umc_bridge_uav.finite import is_finite
 
 EVENT_SCHEMA = "uav-image-captured/1"
 DATALAKE_KIND = "uav_image"
@@ -47,7 +47,7 @@ def capture_event(message: object) -> dict[str, object]:
     url = url.rstrip("\x00 ") if isinstance(url, str) else ""
     quaternion = getattr(message, "q", None)
     attitude: list[float] | None = None
-    if isinstance(quaternion, (list, tuple)) and len(quaternion) == 4 and all(_is_real_number(v) and math.isfinite(v) for v in quaternion):
+    if isinstance(quaternion, (list, tuple)) and len(quaternion) == 4 and all(_is_real_number(v) and is_finite(v) for v in quaternion):
         attitude = [float(v) for v in quaternion]
 
     problems: list[str] = []
@@ -83,7 +83,7 @@ def datalake_sample(event: Mapping[str, object], source_id: str, now_ms: int, se
     fields: dict[str, float] = {}
     for key in ("lat", "lon", "alt_amsl_m", "alt_relative_m", "image_index"):
         value = event.get(key)
-        if _is_real_number(value) and math.isfinite(value):  # type: ignore[arg-type]
+        if _is_real_number(value) and is_finite(value):  # type: ignore[arg-type]
             fields[key] = float(value)  # type: ignore[arg-type]
     quaternion = event.get("attitude_q")
     if isinstance(quaternion, list):

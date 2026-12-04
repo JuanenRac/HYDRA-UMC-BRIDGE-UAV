@@ -21,11 +21,11 @@ gate in front of `MavlinkFlightControl`.
 """
 from __future__ import annotations
 
-import math
 import os
 import threading
 from dataclasses import dataclass
 from typing import Callable, Protocol
+from hydra_umc_bridge_uav.finite import is_finite
 
 ENVIRONMENT_VARIABLE = "HYDRA_UAV_GCS_HEARTBEAT_HZ"
 DEFAULT_RATE_HZ = 1.0
@@ -52,7 +52,7 @@ def parse_rate_hz(value: str | float | int | None) -> float:
         rate = float(value)
     except (TypeError, ValueError) as error:
         raise ValueError(f"{ENVIRONMENT_VARIABLE} must be a number, got {value!r}") from error
-    if not math.isfinite(rate) or rate < 0 or (rate != 0 and not MIN_RATE_HZ <= rate <= MAX_RATE_HZ):
+    if not is_finite(rate) or rate < 0 or (rate != 0 and not MIN_RATE_HZ <= rate <= MAX_RATE_HZ):
         raise ValueError(
             f"{ENVIRONMENT_VARIABLE} must be 0 (off) or between {MIN_RATE_HZ:g} and {MAX_RATE_HZ:g} Hz, got {value!r}"
         )

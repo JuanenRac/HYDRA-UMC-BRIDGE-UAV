@@ -22,7 +22,6 @@ Evidence: simulator and emulator only. Nothing has flown.
 
 from __future__ import annotations
 
-import math
 import time
 from dataclasses import dataclass
 from typing import Callable, Mapping
@@ -32,6 +31,7 @@ from hydra_umc_sdk.bridge_contract import MachineState
 from .human_confirmation import Confirmation, ConfirmationError, ConfirmationVerifier
 from .mavlink_transport import FlightEnvelope
 from .settings import ConfirmationSettings, EnvelopeSettings, PhaseSettings
+from hydra_umc_bridge_uav.finite import is_finite
 
 CONFIRMATION_FIELD = "operator_confirmation"
 CHAINABLE = ("GOTO_WAYPOINT", "HOVER_AND_CAPTURE")
@@ -56,7 +56,7 @@ def _parameter(parameters: Mapping[str, object], name: str) -> float | None:
         value = float(str(raw))
     except ValueError:
         raise ValueError(f"parameter {name} is not a number") from None
-    if not math.isfinite(value):
+    if not is_finite(value):
         raise ValueError(f"parameter {name} is not a finite number")
     return value
 

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-import math
+from hydra_umc_bridge_uav.finite import is_finite
 
 
 # The requests the MAVLink transport can actually send as a link-loss response.
@@ -56,7 +56,7 @@ class HeartbeatMonitor:
     """
 
     def __init__(self, timeout_s: float, failsafe_action: str = "RETURN_TO_LAUNCH") -> None:
-        if not math.isfinite(timeout_s) or timeout_s <= 0:
+        if not is_finite(timeout_s) or timeout_s <= 0:
             raise ValueError("timeout_s must be a finite, positive number of seconds")
         if failsafe_action not in FAILSAFE_ACTIONS:
             raise ValueError(f"failsafe_action must be one of {sorted(FAILSAFE_ACTIONS)}, got {failsafe_action!r}")
@@ -67,7 +67,7 @@ class HeartbeatMonitor:
     def observe(self, now: float) -> None:
         """Record a real heartbeat received at `now`."""
 
-        if not math.isfinite(now):
+        if not is_finite(now):
             raise ValueError("heartbeat timestamp must be finite")
         self._last_heartbeat_at = now
 
@@ -79,7 +79,7 @@ class HeartbeatMonitor:
         a false OK.
         """
 
-        if not math.isfinite(now):
+        if not is_finite(now):
             raise ValueError("state timestamp must be finite")
         if self._last_heartbeat_at is None:
             return HeartbeatState(LinkStatus.LOST, float("inf"), self._failsafe_action)

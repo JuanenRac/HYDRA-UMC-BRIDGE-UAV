@@ -32,12 +32,13 @@ from hydra_umc_sdk.validation import ContractValidationError
 
 from .mavlink_transport import _EARTH_RADIUS_M, _is_real_number
 from .settings import TwinSettings
+from hydra_umc_bridge_uav.finite import is_finite
 
 POSE_NAME = "vehicle"
 
 
 def _finite(value: object) -> bool:
-    return _is_real_number(value) and math.isfinite(value)  # type: ignore[arg-type]
+    return _is_real_number(value) and is_finite(value)  # type: ignore[arg-type]
 
 
 class TwinFeed:
