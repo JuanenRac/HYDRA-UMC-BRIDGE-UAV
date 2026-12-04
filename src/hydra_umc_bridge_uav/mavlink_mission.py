@@ -20,13 +20,13 @@ taking off and starting remain separate, gated requests. Nothing here has run ag
 
 from __future__ import annotations
 
-import math
 import time
 from dataclasses import dataclass
 from typing import Callable, Mapping, Sequence
 
 from .mavlink_transport import FlightEnvelope, _is_real_number
 from .settings import MissionSettings
+from hydra_umc_bridge_uav.finite import is_finite
 
 MAV_CMD_NAV_WAYPOINT = 16
 MAV_CMD_NAV_RETURN_TO_LAUNCH = 20
@@ -86,10 +86,10 @@ def parse_items(raw: object) -> tuple[list[MissionItem], str | None]:
             return [], f"item {index}: unknown keys {', '.join(unknown)}"
         needs = {"takeoff": ("alt_m",), "waypoint": ("lat", "lon", "alt_m"), "land": ("lat", "lon"), "return_to_launch": ()}[kind]
         for name in needs:
-            if not _is_real_number(entry.get(name)) or not math.isfinite(entry[name]):
+            if not _is_real_number(entry.get(name)) or not is_finite(entry[name]):
                 return [], f"item {index}: {name} must be a finite number"
         for name in ("lat", "lon", "alt_m", "hold_s"):
-            if name in entry and (not _is_real_number(entry[name]) or not math.isfinite(entry[name])):
+            if name in entry and (not _is_real_number(entry[name]) or not is_finite(entry[name])):
                 return [], f"item {index}: {name} must be a finite number"
         items.append(MissionItem(kind, entry.get("lat"), entry.get("lon"), entry.get("alt_m"), float(entry.get("hold_s", 0.0))))
     return items, None

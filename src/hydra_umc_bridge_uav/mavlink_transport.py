@@ -65,6 +65,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .coordinator import UavCoordinator, UavDispatch
+from hydra_umc_bridge_uav.finite import is_finite
 
 # Real, universal geographic bounds - never a per-deployment "profile"
 # choice, unlike a maximum operating altitude (jurisdiction/regulatory,
@@ -287,7 +288,7 @@ def _is_real_number(value: object) -> bool:
 
 
 def _positive_finite(value: object) -> bool:
-    return _is_real_number(value) and math.isfinite(value) and value > 0  # type: ignore[arg-type,operator]
+    return _is_real_number(value) and is_finite(value) and value > 0  # type: ignore[arg-type,operator]
 
 
 def _distance_m(lat_a: float, lon_a: float, lat_b: float, lon_b: float) -> float:
@@ -321,7 +322,7 @@ class FlightEnvelope:
             (self.home_lat, _LATITUDE_RANGE_DEG, "home_lat"),
             (self.home_lon, _LONGITUDE_RANGE_DEG, "home_lon"),
         ):
-            if not _is_real_number(value) or not math.isfinite(value) or not (bounds[0] <= value <= bounds[1]):
+            if not _is_real_number(value) or not is_finite(value) or not (bounds[0] <= value <= bounds[1]):
                 raise ValueError(f"{name} must be a finite number in [{bounds[0]:g}, {bounds[1]:g}]")
 
     def refusal_for_altitude(self, altitude_m: float) -> str | None:
@@ -419,9 +420,9 @@ class MavlinkFlightControl:
             # geographic bounds (never a "profile" choice); altitude only
             # against finiteness/positivity - a ceiling is the deployment's
             # `FlightEnvelope`.
-            if not _is_real_number(waypoint_lat) or not math.isfinite(waypoint_lat) or not (_LATITUDE_RANGE_DEG[0] <= waypoint_lat <= _LATITUDE_RANGE_DEG[1]):
+            if not _is_real_number(waypoint_lat) or not is_finite(waypoint_lat) or not (_LATITUDE_RANGE_DEG[0] <= waypoint_lat <= _LATITUDE_RANGE_DEG[1]):
                 return MavlinkSendResult(False, f"waypoint_lat must be a finite number in [-90, 90], got {waypoint_lat!r}")
-            if not _is_real_number(waypoint_lon) or not math.isfinite(waypoint_lon) or not (_LONGITUDE_RANGE_DEG[0] <= waypoint_lon <= _LONGITUDE_RANGE_DEG[1]):
+            if not _is_real_number(waypoint_lon) or not is_finite(waypoint_lon) or not (_LONGITUDE_RANGE_DEG[0] <= waypoint_lon <= _LONGITUDE_RANGE_DEG[1]):
                 return MavlinkSendResult(False, f"waypoint_lon must be a finite number in [-180, 180], got {waypoint_lon!r}")
             if not _positive_finite(waypoint_alt_m):
                 return MavlinkSendResult(False, f"waypoint_alt_m must be a finite, positive number, got {waypoint_alt_m!r}")
