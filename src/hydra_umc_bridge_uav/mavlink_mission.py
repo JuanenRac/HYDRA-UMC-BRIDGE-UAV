@@ -146,6 +146,19 @@ def _message_type(message: object) -> str:
     return str(get_type()) if callable(get_type) else ""
 
 
+def _is_for_this_upload(message: object, target_system: int, target_component: int, mission_type: int) -> bool:
+    """Whether a request or an acknowledgement belongs to this upload: sent by the vehicle it goes to and about the same list.
+
+    A router, a swarm or a ground station on the same link carries the dialogues of others. A message that does not say where it comes
+    from or which list it is about (a plain double, MAVLink 1) cannot be told apart and is taken; a target of 0 means any."""
+    for getter, wanted in (("get_srcSystem", target_system), ("get_srcComponent", target_component)):
+        read = getattr(message, getter, None)
+        if wanted and callable(read) and read() != wanted:
+            return False
+    about = getattr(message, "mission_type", None)
+    return about is None or about == mission_type
+
+
 class MissionUploader:
     """Run the upload; every failure comes back as a reason, nothing raises for a refused or silent vehicle."""
 
@@ -153,8 +166,15 @@ class MissionUploader:
         self.settings = settings if settings is not None else MissionSettings()
         self._clock = clock
 
-    def upload(self, sink: object, target_system: int, target_component: int, items: Sequence[MissionItem], envelope: FlightEnvelope | None) -> MissionUploadResult:
+    def upload(
+        self, sink: object, target_system: int, target_component: int, items: Sequence[MissionItem], envelope: FlightEnvelope | None, *, position: tuple[float, float] | None = None
+    ) -> MissionUploadResult:
+        """`position` is where the vehicle is now (latitude, longitude), when the caller knows it: the leg from there to the first point is
+        flown too, so a vehicle outside the envelope gets no mission."""
         refused = check_items(items, envelope, self.settings)
+        if not refused and position is not None and envelope is not None:
+            outside = envelope.refusal_for_position(*position)
+            refused = f"the vehicle is not inside the envelope: {outside}" if outside else None
         if refused:
             return MissionUploadResult(False, refused)
         messages = [_item_message(item) for item in items]
@@ -188,6 +208,8 @@ class MissionUploader:
                 request = sink.recv_match(_AWAITED, True, self.settings.request_timeout_s)  # type: ignore[attr-defined]
                 if request is None:
                     return MissionUploadResult(False, "the vehicle did not ask for the next item in time", len(served))
+                if not _is_for_this_upload(request, target_system, target_component, mission_type):
+                    continue  # another vehicle's or another list's dialogue; the total time limit still applies
                 if _message_type(request) == "MISSION_ACK":
                     return self._closed(request, len(messages), len(served), success)
                 seq = getattr(request, "seq", None)

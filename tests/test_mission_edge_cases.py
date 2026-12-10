@@ -31,6 +31,67 @@ ENVELOPE = FlightEnvelope(max_altitude_m=60.0, max_radius_m=500.0, home_lat=38.0
 ON = MissionSettings(upload_enabled=True, request_timeout_s=0.01, total_timeout_s=2.0)
 
 
+class _From:
+    """A MAVLink message that says who sent it."""
+
+    def __init__(self, kind: str, system: int, component: int = 1, **fields: object) -> None:
+        self._kind, self._system, self._component = kind, system, component
+        self.__dict__.update(fields)
+
+    def get_type(self) -> str:
+        return self._kind
+
+    def get_srcSystem(self) -> int:  # noqa: N802 - pymavlink's name
+        return self._system
+
+    def get_srcComponent(self) -> int:  # noqa: N802 - pymavlink's name
+        return self._component
+
+
+class OtherDialoguesTests(unittest.TestCase):
+    """What another vehicle, another component or another list says on the same link is not answered and closes nothing."""
+
+    def run_upload(self, incoming: list, **keywords):
+        sent: list[int] = []
+
+        class Sink:
+            def mission_count_send(self, *arguments):
+                pass
+
+            def mission_item_int_send(self, system, component, seq, *rest):
+                sent.append(seq)
+
+            def recv_match(self, *arguments):
+                return incoming.pop(0) if incoming else None
+
+        return MissionUploader(ON).upload(Sink(), 1, 1, good_items(), ENVELOPE, **keywords), sent
+
+    def test_requests_and_acknowledgements_of_others_are_ignored(self) -> None:
+        count = len(good_items())
+        foreign = [
+            _From("MISSION_REQUEST_INT", 2, seq=0),
+            _From("MISSION_REQUEST_INT", 1, component=190, seq=0),
+            _From("MISSION_REQUEST_INT", 1, seq=0, mission_type=1),
+            _From("MISSION_ACK", 2, type=0),
+        ]
+        own = [_From("MISSION_REQUEST_INT", 1, seq=n, mission_type=0) for n in range(count)]
+        closing = [_From("MISSION_ACK", 1, type=0, mission_type=1), _From("MISSION_ACK", 1, type=0, mission_type=0)]
+        result, sent = self.run_upload(foreign + own + closing)
+        self.assertTrue(result.sent, result.reason)
+        self.assertEqual(sent, list(range(count)))
+
+    def test_the_acknowledgement_of_another_vehicle_does_not_close_the_upload(self) -> None:
+        own = [_From("MISSION_REQUEST_INT", 1, seq=n) for n in range(len(good_items()))]
+        result, _ = self.run_upload(own + [_From("MISSION_ACK", 2, type=0)])
+        self.assertFalse(result.sent)
+
+    def test_a_vehicle_outside_the_envelope_gets_no_mission(self) -> None:
+        result, sent = self.run_upload([], position=(0.0, 0.0))
+        self.assertFalse(result.sent)
+        self.assertIn("not inside the envelope", result.reason)
+        self.assertEqual(sent, [])
+
+
 class Msg:
     def __init__(self, **fields: object) -> None:
         self.__dict__.update(fields)
