@@ -44,7 +44,7 @@ class RateTests(unittest.TestCase):
         self.assertEqual(rate_from_environment({"HYDRA_UAV_GCS_HEARTBEAT_HZ": "0"}), 0.0)
 
     def test_out_of_range_or_not_a_number_is_refused(self):
-        for bad in ("abc", "-1", "0.05", "11", "nan", "inf"):
+        for bad in ("abc", "-1", "0.05", "11", "nan", "inf", "1_0", "\u0662", "\uff12", "1e0", "+2", "2.", ".5"):
             with self.subTest(bad), self.assertRaises(ValueError):
                 parse_rate_hz(bad)
 

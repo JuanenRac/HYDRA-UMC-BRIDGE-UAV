@@ -24,6 +24,7 @@ import threading
 from typing import Any, Callable, Sequence, TextIO
 
 from .broker_watch import BrokerWatch
+from .finite import plain_number
 from .gcs_heartbeat import ENVIRONMENT_VARIABLE, GcsHeartbeat, parse_rate_hz, rate_from_environment
 from .heartbeat import HeartbeatMonitor
 from .mavlink_link import LinkedSink
@@ -209,9 +210,8 @@ def run(
     if link_monitor:
         raw_timeout = getattr(args, "link_timeout", None)
         if raw_timeout is None and os.environ.get(LINK_TIMEOUT_ENVIRONMENT, "").strip():
-            try:
-                raw_timeout = float(os.environ[LINK_TIMEOUT_ENVIRONMENT])
-            except ValueError:
+            raw_timeout = plain_number(os.environ[LINK_TIMEOUT_ENVIRONMENT])
+            if raw_timeout is None:
                 err.write(f"error: {LINK_TIMEOUT_ENVIRONMENT} must be a number of seconds\n")
                 return EXIT_USAGE
         if raw_timeout is not None:
