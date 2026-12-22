@@ -25,7 +25,7 @@ import os
 import threading
 from dataclasses import dataclass
 from typing import Callable, Protocol
-from hydra_umc_bridge_uav.finite import is_finite
+from hydra_umc_bridge_uav.finite import is_finite, plain_number
 
 ENVIRONMENT_VARIABLE = "HYDRA_UAV_GCS_HEARTBEAT_HZ"
 DEFAULT_RATE_HZ = 1.0
@@ -49,9 +49,11 @@ def parse_rate_hz(value: str | float | int | None) -> float:
     if value is None or (isinstance(value, str) and not value.strip()):
         return DEFAULT_RATE_HZ
     try:
-        rate = float(value)
+        rate = plain_number(value) if isinstance(value, str) else float(value)
     except (TypeError, ValueError) as error:
         raise ValueError(f"{ENVIRONMENT_VARIABLE} must be a number, got {value!r}") from error
+    if rate is None:
+        raise ValueError(f"{ENVIRONMENT_VARIABLE} must be a number, got {value!r}")
     if not is_finite(rate) or rate < 0 or (rate != 0 and not MIN_RATE_HZ <= rate <= MAX_RATE_HZ):
         raise ValueError(
             f"{ENVIRONMENT_VARIABLE} must be 0 (off) or between {MIN_RATE_HZ:g} and {MAX_RATE_HZ:g} Hz, got {value!r}"

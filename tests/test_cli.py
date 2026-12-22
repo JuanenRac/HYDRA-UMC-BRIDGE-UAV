@@ -310,6 +310,18 @@ class LinkMonitorTests(unittest.TestCase):
             self.assertEqual(code, 2, timeout)
             self.assertIn("--link-timeout", err)
 
+    def test_the_timeout_of_the_environment_is_plain_ascii_digits(self):
+        import os
+
+        os.environ[cli.LINK_MONITOR_ENVIRONMENT] = "1"
+        self.addCleanup(os.environ.pop, cli.LINK_MONITOR_ENVIRONMENT, None)
+        self.addCleanup(os.environ.pop, cli.LINK_TIMEOUT_ENVIRONMENT, None)
+        for text in ("1_0", "\u0663", "\uff12", "1e1", "+3", "3.", ".5", "inf"):
+            os.environ[cli.LINK_TIMEOUT_ENVIRONMENT] = text
+            code, _, err = run(["run", "--connection", "x"], lambda *a, **k: self.Radio())
+            self.assertEqual(code, 2, text)
+            self.assertIn(cli.LINK_TIMEOUT_ENVIRONMENT, err)
+
 
 if __name__ == "__main__":
     unittest.main()
