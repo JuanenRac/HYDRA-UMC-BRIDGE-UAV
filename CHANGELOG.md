@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Limit and failure tests for the twin feed and the flight policy:** readings at the edge of the globe, readings that are not integers or not finite, a state that breaks the contract, home points out of range, parameters that are not numbers or not finite, parameters that are not a mapping, a confirmation that was already used and the end of a flight for chaining. Both modules now reach full line and branch coverage; no production code changed.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers.
