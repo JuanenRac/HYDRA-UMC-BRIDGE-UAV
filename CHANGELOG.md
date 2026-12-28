@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
+
 ### Fixed
 
 - The link timeout of the environment (`HYDRA_UMC_BRIDGE_UAV_LINK_TIMEOUT_SECONDS`) and the GCS heartbeat rate are plain ASCII digits (`30`, `0.25`). `float()` also took `1_0`, digits of other scripts and `1e3`; those are now refused with the usual error.
