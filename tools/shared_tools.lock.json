@@ -8,7 +8,7 @@
     ".github/ISSUE_TEMPLATE/improvement.yml": "f94bba6979199d97656d3e521b4f6b28755f0bd29da128230e82c1f02fb463af",
     ".github/PULL_REQUEST_TEMPLATE.md": "355978d6171e953cc6a7f11bd6bf46dbed43627be64d7ad32bde2c99f5751295",
     ".github/actions/hydra-baseline/action.yml": "07c7146eeddcab37e3bb5277e811ccd35dec78a15e38add482c05b333242b077",
-    "tools/_doc_policy.py": "3c0a6016e7a62e94b2e7a3a56fed5436cbfc612d7b6e60d733c714615ca31465",
+    "tools/_doc_policy.py": "3dfbfab9d72742cc2e8bb557137d91fe5af27841155e6c8635a81a30517e2904",
     "tools/_readme_parity.py": "c2f46cdb48217e217716b74c3a5a1a72be2fbdc280ac6becc6d33378f2dad02b",
     "tools/build_test.py": "a94f109778a8b2d7b4628236af11c54b2b548b396d5564ae43349ec1ff35d4bc",
     "tools/ci_validate.py": "efcfc5fb14230b51f12b0522a89388bd3156bc05a51df55091d1c13f788a3c60",
