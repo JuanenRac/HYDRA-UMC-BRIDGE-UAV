@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- READMEs: the honesty note states the current number of automated tests (467).
+
 ## [0.2.7] - Strict numbers in the settings and tests of the flight policy
 
 - READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
