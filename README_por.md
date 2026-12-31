@@ -239,7 +239,7 @@ HYDRA-UMC-BRIDGE-UAV/
 │   ├── mavlink_link.py            um thread de leitura: alimenta a vigilância e encaminha mensagens
 │   ├── cli.py                     `hydra-umc-bridge-uav run`
 │   └── simulated_uav.py           que pedido é legal a partir de que estado
-├── tests/                         419 testes, com um emulador MAVLink
+├── tests/                         467 testes, com um emulador MAVLink
 ├── docs/                          guia do bridge
 ├── config/                        valores da missão, da câmara e do gémeo
 ├── tools/                         executor de compilação e testes, subida de versão, validador de CI, geradores e verificações de README e imagens
