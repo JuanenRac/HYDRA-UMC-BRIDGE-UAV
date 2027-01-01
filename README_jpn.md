@@ -240,7 +240,7 @@ HYDRA-UMC-BRIDGE-UAV/
 │   ├── mavlink_link.py            1 本の受信スレッド: 監視の更新とメッセージの振り分け
 │   ├── cli.py                     `hydra-umc-bridge-uav run`
 │   └── simulated_uav.py           どの状態からどの要求が許されるか
-├── tests/                         419 件（MAVLink エミュレーター付き）
+├── tests/                         467 件（MAVLink エミュレーター付き）
 ├── docs/                          ブリッジガイド
 ├── config/                        ミッション・カメラ・ツインの設定値
 ├── tools/                         ビルド・テスト実行、バージョン引き上げ、CI 検証、README と図の生成・検査

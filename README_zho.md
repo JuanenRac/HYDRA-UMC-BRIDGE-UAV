@@ -240,7 +240,7 @@ HYDRA-UMC-BRIDGE-UAV/
 │   ├── mavlink_link.py            单一接收线程:喂看门狗并分发消息
 │   ├── cli.py                     `hydra-umc-bridge-uav run`
 │   └── simulated_uav.py           各状态下允许哪些请求
-├── tests/                         419 项测试（含 MAVLink 模拟器）
+├── tests/                         467 项测试（含 MAVLink 模拟器）
 ├── docs/                          桥接指南
 ├── config/                        任务、相机和孪生参数
 ├── tools/                         构建与测试运行器、版本提升、CI 校验、README 与图片的生成和检查
