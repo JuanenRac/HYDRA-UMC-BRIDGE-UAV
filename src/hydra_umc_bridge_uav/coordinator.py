@@ -23,6 +23,7 @@ from typing import Mapping
 
 from hydra_umc_sdk.bridge_contract import BridgeJob, CellState, JobPhase, MachineState
 from hydra_umc_sdk.job_intake import IdempotencyStore, JobIntake
+from hydra_umc_sdk.signed_commands import CommandVerifier
 from hydra_umc_sdk.phase_coordinator import PhaseCoordinator
 
 IN_DOUBT_CONSULT_ENVIRONMENT = "HYDRA_UMC_UAV_IN_DOUBT_CONSULT"
@@ -115,7 +116,7 @@ class UavCoordinator:
         # a repeated key whose first attempt left no answer is refused, or (HYDRA_UMC_UAV_IN_DOUBT_CONSULT=1, off by default) answered with what the vehicle reports now; it is never run again
         consult = in_doubt_consult if in_doubt_consult is not None else os.environ.get(IN_DOUBT_CONSULT_ENVIRONMENT, "").strip() == "1"
         self._observed_now: MachineState | None = None
-        self._intake = JobIntake(self._store, in_doubt_policy="consult" if consult else "refuse", status_query=self._report_for_job_in_doubt)
+        self._intake = JobIntake(self._store, CommandVerifier.from_environment("UAV"), in_doubt_policy="consult" if consult else "refuse", status_query=self._report_for_job_in_doubt)
         # the table of phases, the gate and the requests that are always forwarded are the shared coordinator of the SDK
         self._phases = PhaseCoordinator(self._phase_requests, safe_actions=self.SAFE_STATE_REQUESTS, extra_actions=(self.LAND, self.DISARM))
 
@@ -139,7 +140,7 @@ class UavCoordinator:
         harmless and a first attempt that died half way must not leave the vehicle without it. The answer given for a key is stored with it.
         """
 
-        intake = self._intake.accept(payload, retained=retained)
+        intake = self._intake.accept(payload, retained=retained, topic="hydra/bridges/uav/cmd/job")
         if intake.job is None:
             return UavDispatch(False, "none", intake.reason)
         job = intake.job
