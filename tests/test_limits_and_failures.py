@@ -172,11 +172,11 @@ class PolicyParameterTests(unittest.TestCase):
 
     def test_parameters_that_are_not_a_mapping_are_not_checked_by_the_envelope(self) -> None:
         for parameters in (None, [], "takeoff_altitude_m=999", 7):
-            verdict = self.policy().review({"job_id": "job-1", "parameters": parameters}, "TAKEOFF", None)
+            verdict = self.policy().review({"job_id": "job-1", "parameters": parameters}, "GOTO_WAYPOINT", None)
             self.assertTrue(verdict.accepted, parameters)
 
     def test_a_request_without_the_numbers_is_left_to_the_gate(self) -> None:
-        self.assertTrue(self.policy().review(job("TAKEOFF"), "TAKEOFF", None).accepted)
+        self.assertFalse(self.policy().review(job("TAKEOFF"), "TAKEOFF", None).accepted)  # no altitude is assumed
         self.assertTrue(self.policy().review(job("GOTO_WAYPOINT", waypoint_lat=38.0), "GOTO_WAYPOINT", None).accepted)
 
     def test_a_request_that_the_envelope_does_not_know_passes(self) -> None:

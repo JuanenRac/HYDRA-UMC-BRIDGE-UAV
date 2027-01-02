@@ -22,6 +22,10 @@ class Sink:
     def heartbeat_send(self, *args):
         self.calls.append(args)
 
+    def recv_match(self, type, blocking, timeout):
+        threading.Event().wait(min(timeout, 0.01))  # a link that hears nothing
+        return None
+
     def close(self):
         self.closed = True
 
@@ -281,8 +285,8 @@ class LinkMonitorTests(unittest.TestCase):
             threading.Event().wait(min(timeout, 0.01))
             return None
 
-    def test_it_is_off_unless_asked_for(self):
-        code, out, _ = run(["run", "--connection", "x", "--heartbeat-hz", "10", "--duration", "0.25", "--status-every", "0.1"], lambda *a, **k: self.Radio())
+    def test_it_can_be_turned_off(self):
+        code, out, _ = run(["run", "--connection", "x", "--heartbeat-hz", "10", "--duration", "0.25", "--status-every", "0.1", "--no-link-monitor"], lambda *a, **k: self.Radio())
         self.assertEqual(code, 0)
         self.assertNotIn('"link"', out)
 

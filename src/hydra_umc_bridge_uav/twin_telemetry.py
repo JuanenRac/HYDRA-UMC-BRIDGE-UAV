@@ -61,6 +61,7 @@ class TwinFeed:
         self._home_lat, self._home_lon = float(home_lat), float(home_lon)
         self._send = send
         self._clock = clock
+        self._position_at = self._attitude_at = -math.inf
         self._position: tuple[float, float, float] | None = None  # east, north, up (m)
         self._attitude: Quaternion | None = None
         self._sequence = 0
@@ -92,12 +93,14 @@ class TwinFeed:
         north = d_lat * _EARTH_RADIUS_M
         east = d_lon * _EARTH_RADIUS_M * math.cos(math.radians(self._home_lat))
         self._position = (east, north, rel / 1000.0)  # type: ignore[operator]
+        self._position_at = self._clock()
 
     def _read_attitude(self, message: object) -> None:
         values = [getattr(message, name, None) for name in ("roll", "pitch", "yaw")]
         if not all(_finite(v) for v in values):
             self.refused += 1
             return
+        self._attitude_at = self._clock()
         self._attitude = Quaternion.from_euler(*[float(v) for v in values]).normalized().canonical()  # type: ignore[arg-type]
 
     def state(self) -> dict[str, object] | None:
@@ -106,7 +109,11 @@ class TwinFeed:
             return None
         east, north, up = self._position
         q = self._attitude
-        now = datetime.fromtimestamp(self._clock(), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        # the state is as old as its oldest reading; past the limit there is no state to send
+        oldest = min(self._position_at, self._attitude_at)
+        if self.settings.max_reading_age_s > 0 and self._clock() - oldest > self.settings.max_reading_age_s:
+            return None
+        now = datetime.fromtimestamp(oldest, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
         return {
             "schema_version": "1.0",
             "source": self.settings.source,

@@ -155,6 +155,20 @@ class MavlinkCommandSink(Protocol):
 MAV_COMP_ID_AUTOPILOT1 = 1
 
 
+_MAX_DISCARDED = 256
+_MAV_TYPE_GCS = 6
+_MAV_AUTOPILOT_INVALID = 8
+
+
+def _discard_old_acks(sink: object) -> None:
+    discard = getattr(sink, "discard_pending", None)
+    if callable(discard):
+        try:
+            discard("COMMAND_ACK")
+        except OSError:
+            pass  # the send or the wait that follows reports the broken link
+
+
 class _PymavlinkConnectionSink:
     """Adapts a real `mavutil.mavlink_connection(...)` object onto this
     module's own `MavlinkCommandSink` seam.
@@ -196,6 +210,17 @@ class _PymavlinkConnectionSink:
     def recv_match(self, type: str | list[str], blocking: bool, timeout: float) -> object | None:
         return self._connection.recv_match(type=type, blocking=blocking, timeout=timeout)
 
+    def discard_pending(self, type: str) -> None:
+        """Read away what is already waiting (bounded: a vehicle that floods the link cannot hold the sender)."""
+        for _ in range(_MAX_DISCARDED):
+            if self._connection.recv_match(type=type, blocking=False, timeout=0) is None:
+                return
+
+    def close(self) -> None:
+        close = getattr(self._connection, "close", None)
+        if callable(close):
+            close()
+
     def heartbeat_send(self, type: int, autopilot: int, base_mode: int, custom_mode: int, system_status: int) -> object:
         """The bridge's own HEARTBEAT as a ground station (see gcs_heartbeat.py)."""
         return self._connection.mav.heartbeat_send(type, autopilot, base_mode, custom_mode, system_status)
@@ -230,6 +255,7 @@ def open_mavlink_connection(
     heartbeat_timeout_seconds: float = _DEFAULT_HEARTBEAT_TIMEOUT_SECONDS,
     signing_key: bytes | None = None,
     allow_unsigned: bool = False,
+    target_system: int | None = None,
 ) -> MavlinkCommandSink:
     """Open a real MAVLink link. The only place this module imports pymavlink.
 
@@ -260,15 +286,43 @@ def open_mavlink_connection(
     connection = mavutil.mavlink_connection(connection_string)
     if signing_key is not None:
         connection.setup_signing(signing_key, sign_outgoing=True, allow_unsigned_callback=(lambda *_args: True) if allow_unsigned else (lambda *_args: False))
-    heartbeat = connection.wait_heartbeat(timeout=heartbeat_timeout_seconds)
+    heartbeat = _wait_autopilot_heartbeat(connection, heartbeat_timeout_seconds, target_system)
     if heartbeat is None:
         close = getattr(connection, "close", None)
         if callable(close):
             close()
         raise RuntimeError(
-            f"no MAVLink HEARTBEAT from {connection_string} within {heartbeat_timeout_seconds}s - is a vehicle connected?"
+            f"no MAVLink HEARTBEAT of an autopilot from {connection_string} within {heartbeat_timeout_seconds}s - is a vehicle connected?"
         )
     return _PymavlinkConnectionSink(connection)
+
+
+_NO_ACK = "no COMMAND_ACK received"
+_DEFAULT_SAFE_RETRIES = 2
+
+
+def _wait_autopilot_heartbeat(connection: Any, timeout_seconds: float, target_system: int | None) -> object | None:
+    """The first heartbeat of an autopilot (of system `target_system`, when given). A ground station or another component that beats first is
+    passed over, and the connection is addressed to the autopilot found. None when the time runs out."""
+    deadline = time.monotonic() + timeout_seconds
+    left = timeout_seconds
+    while True:
+        heartbeat = connection.wait_heartbeat(timeout=left)
+        if heartbeat is None:
+            return None
+        source_of = getattr(heartbeat, "get_srcSystem", None)
+        source = source_of() if callable(source_of) else None
+        wanted = target_system is None or source == target_system
+        if wanted and getattr(heartbeat, "type", None) != _MAV_TYPE_GCS and getattr(heartbeat, "autopilot", None) != _MAV_AUTOPILOT_INVALID:
+            if isinstance(source, int) and source > 0:
+                connection.target_system = source
+                component_of = getattr(heartbeat, "get_srcComponent", None)
+                if callable(component_of):
+                    connection.target_component = component_of()
+            return heartbeat
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return None
 
 
 @dataclass(frozen=True)
@@ -357,6 +411,7 @@ class MavlinkFlightControl:
         require_envelope: bool = False,
         camera_component: int | None = None,
         ack_timeout_seconds: float = _DEFAULT_ACK_TIMEOUT_SECONDS,
+        safe_retries: int = _DEFAULT_SAFE_RETRIES,
     ) -> MavlinkSendResult:
         # A rejected dispatch (the shared SDK gate already said no) must
         # never reach the network - the transport layer is not a second
@@ -366,6 +421,15 @@ class MavlinkFlightControl:
         # vehicle where it is, and the simulated vehicle sends it too.
         if not dispatch.accepted and dispatch.request not in UavCoordinator.SAFE_STATE_REQUESTS:
             return MavlinkSendResult(False, dispatch.reason)
+
+        if type(safe_retries) is not int or not 0 <= safe_retries <= 10:
+            return MavlinkSendResult(False, f"safe_retries must be a whole number from 0 (off) to 10, got {safe_retries!r}")
+        # what the flight policy validated is what goes out
+        validated = dict(dispatch.parameters)
+        takeoff_altitude_m = validated.get("takeoff_altitude_m", takeoff_altitude_m)
+        waypoint_lat = validated.get("waypoint_lat", waypoint_lat)
+        waypoint_lon = validated.get("waypoint_lon", waypoint_lon)
+        waypoint_alt_m = validated.get("waypoint_alt_m", waypoint_alt_m)
 
         if dispatch.request == "ARM" and confirm_arm is not True:
             # - a real arm command needs its own explicit,
@@ -391,7 +455,7 @@ class MavlinkFlightControl:
             # param2=0: not forced - an autopilot refuses a disarm in flight by itself.
             return self._send_one(
                 sink, target_system, target_component, _MAV_CMD_COMPONENT_ARM_DISARM,
-                ack_timeout_seconds=ack_timeout_seconds, param1=0, param2=0,
+                ack_timeout_seconds=ack_timeout_seconds, param1=0, param2=0, retries=safe_retries,
             )
         if dispatch.request == "TAKEOFF":
             # a non-finite (NaN/+-inf) or non-positive altitude
@@ -469,12 +533,12 @@ class MavlinkFlightControl:
         if dispatch.request == "RETURN_TO_LAUNCH":
             return self._send_one(
                 sink, target_system, target_component, _MAV_CMD_NAV_RETURN_TO_LAUNCH,
-                ack_timeout_seconds=ack_timeout_seconds,
+                ack_timeout_seconds=ack_timeout_seconds, retries=safe_retries,
             )
         if dispatch.request == "LAND":
             return self._send_one(
                 sink, target_system, target_component, _MAV_CMD_NAV_LAND,
-                ack_timeout_seconds=ack_timeout_seconds,
+                ack_timeout_seconds=ack_timeout_seconds, retries=safe_retries,
             )
         return MavlinkSendResult(False, f"no real MAV_CMD mapped for request {dispatch.request!r}")
 
@@ -493,14 +557,21 @@ class MavlinkFlightControl:
         param5: float = 0,
         param6: float = 0,
         param7: float = 0,
+        retries: int = 0,
     ) -> MavlinkSendResult:
-        try:
-            sink.command_long_send(
-                target_system, target_component, command, 0, param1, param2, param3, param4, param5, param6, param7
-            )
-        except OSError as error:
-            return MavlinkSendResult(False, f"MAVLink send failed: {error}", (command,))
-        return MavlinkFlightControl._await_ack(sink, target_system, command, ack_timeout_seconds)
+        _discard_old_acks(sink)
+        # `retries` is only given for requests that are safe to repeat; the fourth field counts the repetitions, as MAVLink asks
+        for confirmation in range(retries + 1):
+            try:
+                sink.command_long_send(
+                    target_system, target_component, command, confirmation, param1, param2, param3, param4, param5, param6, param7
+                )
+            except OSError as error:
+                return MavlinkSendResult(False, f"MAVLink send failed: {error}", (command,))
+            result = MavlinkFlightControl._await_ack(sink, target_system, command, ack_timeout_seconds, target_component)
+            if result.sent or not result.reason.startswith(_NO_ACK):
+                break
+        return result
 
     @staticmethod
     def _send_one_int(
@@ -519,16 +590,17 @@ class MavlinkFlightControl:
         y: int = 0,
         z: float = 0,
     ) -> MavlinkSendResult:
+        _discard_old_acks(sink)
         try:
             sink.command_int_send(
                 target_system, target_component, frame, command, 0, 0, param1, param2, param3, param4, x, y, z
             )
         except OSError as error:
             return MavlinkSendResult(False, f"MAVLink send failed: {error}", (command,))
-        return MavlinkFlightControl._await_ack(sink, target_system, command, ack_timeout_seconds)
+        return MavlinkFlightControl._await_ack(sink, target_system, command, ack_timeout_seconds, target_component)
 
     @staticmethod
-    def _await_ack(sink: MavlinkCommandSink, target_system: int, command: int, ack_timeout_seconds: float) -> MavlinkSendResult:
+    def _await_ack(sink: MavlinkCommandSink, target_system: int, command: int, ack_timeout_seconds: float, target_component: int = 0) -> MavlinkSendResult:
         # A sent command is only confirmed once its matching COMMAND_ACK
         # comes back, carrying a real MAV_RESULT. The link is shared (a
         # ground station, a camera, a late ACK of an earlier command), so an
@@ -549,6 +621,11 @@ class MavlinkFlightControl:
             source_system = getattr(ack, "get_srcSystem", None)
             if callable(source_system) and source_system() != target_system:
                 # an ACK from some other system on the same link; it must not extend the wait past the deadline
+                if time.monotonic() >= deadline:
+                    break
+                continue
+            source_component = getattr(ack, "get_srcComponent", None)
+            if target_component and callable(source_component) and source_component() != target_component:
                 if time.monotonic() >= deadline:
                     break
                 continue
@@ -584,6 +661,6 @@ class MavlinkFlightControl:
             )
         return MavlinkSendResult(
             False,
-            f"no COMMAND_ACK received within {ack_timeout_seconds}s - the autopilot may not have executed command {command}",
+            f"{_NO_ACK} within {ack_timeout_seconds}s - the autopilot may not have executed command {command}",
             (command,),
         )

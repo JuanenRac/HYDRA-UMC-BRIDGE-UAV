@@ -94,9 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--server-config", default=None,
         help=f"the Server's data/server-config.json: its mavlink section (set from Server Admin) gives the signing key file and whether unsigned messages are accepted when neither the option nor the environment says; default: the file named by {SERVER_CONFIG_ENVIRONMENT}, else none",
     )
+    run.add_argument("--target-system", type=int, default=None, help="MAVLink system id of the vehicle, 1 to 255 (default: the first autopilot heard)")
+    run.add_argument("--no-link-monitor", action="store_true", help="do not watch the vehicle's heartbeat (ignored while jobs are taken over MQTT)")
     run.add_argument(
         "--link-monitor", action="store_true",
-        help=f"also read the link on one thread and watch the vehicle's own heartbeat (a LOST link shows in the status lines); default: {LINK_MONITOR_ENVIRONMENT}=1, else off",
+        help=f"also read the link on one thread and watch the vehicle's own heartbeat (a LOST link shows in the status lines; it only reports, it commands nothing); default: on, {LINK_MONITOR_ENVIRONMENT}=0 turns it off",
     )
     run.add_argument(
         "--link-timeout", type=float, default=None,
@@ -205,7 +207,18 @@ def run(
         err.write("error: --duration and --status-every cannot be negative and --heartbeat-timeout must be positive\n")
         return EXIT_USAGE
 
-    link_monitor = bool(getattr(args, "link_monitor", False)) or os.environ.get(LINK_MONITOR_ENVIRONMENT, "").strip() == "1"
+    link_monitor = bool(getattr(args, "link_monitor", False)) or (not getattr(args, "no_link_monitor", False) and os.environ.get(LINK_MONITOR_ENVIRONMENT, "").strip() != "0")
+    target_system = getattr(args, "target_system", None)
+    if target_system is not None and not 1 <= target_system <= 255:
+        err.write("error: --target-system must be from 1 to 255\n")
+        return EXIT_USAGE
+    settings_path = getattr(args, "settings", None)
+    if settings_path and not os.path.isfile(settings_path):
+        err.write(f"error: --settings: {settings_path} does not exist\n")
+        return EXIT_USAGE
+    if not link_monitor and getattr(args, "mqtt_host", None):
+        err.write("warning: the link monitor stays on while jobs are taken over MQTT\n")
+        link_monitor = True
     link_timeout = DEFAULT_LINK_TIMEOUT_S
     if link_monitor:
         raw_timeout = getattr(args, "link_timeout", None)
@@ -257,13 +270,14 @@ def run(
                 signal.signal(getattr(signal, name), lambda *_a: stop.set())
 
     try:
-        sink = opener(args.connection, heartbeat_timeout_seconds=args.heartbeat_timeout, **signing)  # type: ignore[misc]
+        vehicle: dict[str, object] = {} if target_system is None else {"target_system": target_system}
+        sink = opener(args.connection, heartbeat_timeout_seconds=args.heartbeat_timeout, **signing, **vehicle)  # type: ignore[misc]
     except Exception as error:  # noqa: BLE001 - any failure to open the link is reported, not a traceback
         err.write(f"error: the MAVLink link could not be opened: {error}\n")
         return EXIT_LINK
 
     linked: LinkedSink | None = None
-    if link_monitor:
+    if link_monitor and callable(getattr(sink, "recv_match", None)):  # a sink that cannot receive has nothing to watch
         linked = LinkedSink(sink, HeartbeatMonitor(link_timeout)).start()
         sink = linked
     mqtt_client = None
@@ -272,13 +286,19 @@ def run(
     if mqtt_host:
         try:
             mqtt_client = _open_job_entry(args, mqtt_host, linked, mqtt_opener, watch)
+            if mqtt_client is None:
+                err.write("warning: --mqtt-host is given but the job entry is off (job_entry.enabled): no job is taken\n")
         except (ValueError, RuntimeError, OSError) as error:
             err.write(f"error: the job entry could not be started: {error}\n")
             close = getattr(sink, "close", None)
             if callable(close):
                 close()
             return EXIT_USAGE
-    heartbeat = GcsHeartbeat(sink, rate, healthy=watch.healthy)  # type: ignore[arg-type]
+    def healthy() -> bool:
+        # a station whose reader died hears nothing: it must not go on telling the autopilot that it is there
+        return watch.healthy() and (linked is None or linked.link.error is None)
+
+    heartbeat = GcsHeartbeat(sink, rate, healthy=healthy)  # type: ignore[arg-type]
     heartbeat.start()
     out.write(f"HEARTBEAT_RUNNING connection={args.connection} rate_hz={rate:g}\n")
     out.flush()
@@ -292,7 +312,10 @@ def run(
             waited += step
             since_status += step
             if args.status_every > 0 and since_status >= args.status_every:
-                _status_line(heartbeat, out, linked)
+                try:
+                    _status_line(heartbeat, out, linked)
+                except Exception as error:  # noqa: BLE001 - a status line must never stop the station heartbeat
+                    err.write(f"warning: the status line could not be written: {error}\n")
                 since_status = 0.0
             if args.duration > 0 and waited >= args.duration:
                 break

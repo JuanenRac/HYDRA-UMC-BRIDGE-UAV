@@ -23,6 +23,8 @@ past a real, bounded silence.
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from hydra_umc_bridge_uav.finite import is_finite
@@ -63,13 +65,20 @@ class HeartbeatMonitor:
         self._timeout_s = timeout_s
         self._failsafe_action = failsafe_action
         self._last_heartbeat_at: float | None = None
+        self._lock = threading.Lock()
 
     def observe(self, now: float) -> None:
         """Record a real heartbeat received at `now`."""
 
         if not is_finite(now):
             raise ValueError("heartbeat timestamp must be finite")
-        self._last_heartbeat_at = now
+        with self._lock:
+            self._last_heartbeat_at = now
+
+    def read(self, clock: Callable[[], float]) -> HeartbeatState:
+        """`state` with the clock read under the same lock as `observe`, so a heartbeat that arrives on another thread is never "in the future"."""
+        with self._lock:
+            return self.state(clock())
 
     def state(self, now: float) -> HeartbeatState:
         """Return the real link status as of `now`, never mutating monitor state.

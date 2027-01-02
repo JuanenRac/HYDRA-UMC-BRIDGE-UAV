@@ -117,15 +117,23 @@ class MavlinkLink:
             self._queues[kind].append(message)
             self._cond.notify_all()
 
-    def recv_match(self, type: str, blocking: bool, timeout: float) -> object | None:
-        """The oldest kept message of `type`, waiting up to `timeout` seconds when `blocking`."""
+    def discard(self, type: str) -> None:
+        """Forget the kept messages of `type`: an answer heard before a command was sent is not the answer to it."""
+        with self._cond:
+            self._queues.pop(type, None)
+
+    def recv_match(self, type: str | list[str], blocking: bool, timeout: float) -> object | None:
+        """The oldest kept message of `type` (a name, or several in order of preference), waiting up to `timeout` seconds when `blocking`."""
+
+        kinds = [type] if isinstance(type, str) else list(type)
 
         deadline = time.monotonic() + max(0.0, timeout)
         with self._cond:
             while True:
-                queue = self._queues.get(type)
-                if queue:
-                    return queue.popleft()
+                for kind in kinds:
+                    queue = self._queues.get(kind)
+                    if queue:
+                        return queue.popleft()
                 if not blocking or self.error is not None or self._stop.is_set():
                     return None
                 remaining = deadline - time.monotonic()
@@ -152,12 +160,15 @@ class LinkedSink:
         self.link.start()
         return self
 
-    def recv_match(self, type: str, blocking: bool, timeout: float) -> object | None:
+    def recv_match(self, type: str | list[str], blocking: bool, timeout: float) -> object | None:
         return self.link.recv_match(type, blocking, timeout)
+
+    def discard_pending(self, type: str) -> None:
+        self.link.discard(type)
 
     def link_state(self) -> dict[str, object]:
         """What the watchdog says now, as plain data for a status line: the status, the silence in seconds and the failsafe it would ask for."""
-        state = self.monitor.state(self._clock())
+        state = self.monitor.read(self._clock)
         seconds = state.seconds_since_last_heartbeat
         return {
             "status": state.status.value,
