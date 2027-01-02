@@ -171,7 +171,7 @@ def _open_job_entry(args: argparse.Namespace, host: str, linked: LinkedSink | No
     # the one thing sent from here: when the global stop is followed and announced, the vehicle is asked to hold its position
     hold: Callable[[], object] | None = None
     if linked is not None and settings.global_stop.hold_position:
-        link = linked
+        link: Any = linked  # a LinkedSink forwards the sending side of the sink it wraps
 
         def hold() -> object:
             from .mavlink_transport import MavlinkFlightControl
