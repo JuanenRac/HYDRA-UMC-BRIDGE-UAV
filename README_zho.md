@@ -27,7 +27,7 @@ GPL-3.0-or-later - see LICENSE
 
 > **诚实检查——今天真正可运行的部分：** 无依赖的飞行请求核心（`coordinator.py` 中的 `UavCoordinator`，每次派发都会经过 `HYDRA-UMC-SDK` 自身真正的 `evaluate_job()`）、确定性的心跳断链看门狗（`heartbeat.py` 中的 `HeartbeatMonitor`），以及真正的 MAVLink 命令传输（`mavlink_transport.py` 中的 `MavlinkFlightControl`）都是真实的，并由 470 个通过的单元测试覆盖（`python tools/build_test.py` —— `test_coordinator.py`、`test_heartbeat.py`、`test_mavlink_transport.py`，以及让该桥接对抗一个协议忠实但纯手写的 MAVLink 自动驾驶仪模拟器（而非真实设备）的 `test_mavlink_emulator.py`）。以上这些都从未针对真实安装的 `pymavlink`、真实的无线电/遥测链路或实体 UAV/飞控进行过验证——`test_mavlink_transport.py` 自带的伪造 MAVLink 连接完全替代了 `pymavlink`（这些测试甚至不需要安装真正的库就能通过），并且目前还没有实时的 `run` 命令，因为尚未选定或验证任何真实的 MAVLink/OSDK 传输方案。详见下文的"当前状态与后续步骤"（已经如实说明了这一点），以及 `CHANGELOG.md` 中目前具体已交付的内容。
 
-> **安全与安防现状:**本生态系统不是经认证的安全系统。目前尚无硬件 E-STOP 通路,没有由固件强制执行的限位或联锁;运动指令仅在一台 3D 打印机和一台贴片机上驱动过真实机器(未在 CNC 或激光机上),这里的任何停止都不是安全功能;固件映像使用 CRC-32 和 Ed25519 签名校验,发布构建会拒绝已公开的开发密钥(中继之后的 URTC 引导程序不再使用共享密钥:主板用公钥表校验 Ed25519 记录,扩展板只有在主板确认了该确切映像之后才会安装它);TLS 与双向 TLS 均为可选项,默认关闭;自制电路板尚未组装或测试。在依赖此处任何说法来保障人身安全之前,请先阅读[安全基线](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)和[威胁模型](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)。
+> **安全与安防现状:**本生态系统不是经认证的安全系统。目前尚无硬件 E-STOP 通路,没有由固件强制执行的限位或联锁;运动指令已在测试台上驱动并停止过真实机器：运行自带固件的 Parol6 机械臂、一台 3D 打印机、一台 CNC 和一台贴片机(从未用于激光机)；基于 CAN 的停止链路已编写完成，但只在计算机上测试过,这里的任何停止都不是安全功能;固件映像使用 CRC-32 和 Ed25519 签名校验,发布构建会拒绝已公开的开发密钥(中继之后的 URTC 引导程序不再使用共享密钥:主板用公钥表校验 Ed25519 记录,扩展板只有在主板确认了该确切映像之后才会安装它);TLS 与双向 TLS 均为可选项,默认关闭;自制电路板尚未组装或测试。在依赖此处任何说法来保障人身安全之前,请先阅读[安全基线](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)和[威胁模型](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)。
 
 ---
 
@@ -120,7 +120,7 @@ flowchart LR
 * ✅ **`run` 中的链路监视（默认关闭）与可选的模拟器检查：** `run --link-monitor`（或 `HYDRA_UMC_BRIDGE_UAV_LINK_MONITOR=1`，配合 `--link-timeout` 或 `HYDRA_UMC_BRIDGE_UAV_LINK_TIMEOUT_SECONDS`，默认 5 秒）通过 `LinkedSink` 在唯一的 `MavlinkLink` 线程上读取链路，因此等待 `COMMAND_ACK` 与心跳看门狗不会再互相抢消息，每行状态都带有链路情况（`OK` 或 `LOST`、静默时长、它会请求的故障保护）。`.github/workflows/sitl.yml`（仅手动触发）会启动 PX4 SITL 容器并运行 `tools/sitl_smoke.py`，听到模拟器的心跳且桥接自己也发出心跳时通过。*（已实现，用假链路测试；模拟器作业已在 Actions 中对 PX4 SITL 通过一次；从未对真实自动驾驶仪运行过）*
 * ✅ **通过 MQTT 接收作业（默认关闭）：** `run --mqtt-host <broker>` 在 `hydra/bridges/uav/cmd/job` 上接收一个作业（仅当 `config/uav.json` 中的 `job_entry.enabled` 或 `HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY=1` 开启时），忽略保留的重放，拒绝过大、无法读取或格式错误的内容，不会重复执行同一个幂等键（返航请求会再次转发），并使用自动驾驶仪上报的状态通过 `UavCoordinator` 作出判断。它只做规划：`cmd/job/result` 上的应答为 `sent: false`，不会有任何内容到达飞行器。*（已实现，在 `tests/test_job_entry.py` 中用假客户端测试；从未对真实 broker 运行）*
 * ✅ **每张照片的位置可以送入数据湖（默认关闭）：** 启用 `datalake.send_enabled` 后，成功拍摄的纯数值样本会带着从 `datalake.token_file` 读取的持有者令牌发送到 `POST /ingest`；`http://` 地址必须是回环地址，除非 `datalake.allow_remote` 另有允许，重定向绝不会被跟随，失败的拍摄不发送任何内容，数据湖宕机或拒绝只会增加一个计数器，绝不会抛出异常。*（已实现，在 `tests/test_datalake_sender.py` 中通过真实套接字对替身服务测试；从未对真实数据湖或相机运行）*
-* ✅ **跟随全局停止（默认关闭）:** 设置 `HYDRA_UMC_UAV_GLOBAL_STOP=1` 后，作业入口读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝所有要求飞行器执行动作的作业（解锁、起飞、前往某点、悬停并拍摄），并保持其幂等键未被占用。返航、降落和上锁仍然放行，因此空中的飞行器始终可以回家，只有 `READY` 才能解除拒绝。*（已实现，已用模拟代理客户端测试；从未与真实服务器或飞行器一起运行）*
+* ✅ **跟随全局停止（默认关闭）:** 设置 `HYDRA_UMC_UAV_GLOBAL_STOP=1` 后，作业入口读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝所有要求飞行器执行动作的作业（解锁、起飞、前往某点、悬停并拍摄），并保持其幂等键未被占用。返航、降落和上锁仍然放行，因此空中的飞行器始终可以回家，只有 `READY` 才能解除拒绝。在跟随全局停止且已发布停止通知期间，还会要求飞行中的无人机保持当前位置（`config/uav.json` 中的 `global_stop.hold_position`，默认开启）；绝不关停电机。尚未在 PX4、ArduPilot 或实机上测试。*（已实现，已用模拟代理客户端测试；从未与真实服务器或飞行器一起运行）*
 
 ## 🔒 安全与防护
 
