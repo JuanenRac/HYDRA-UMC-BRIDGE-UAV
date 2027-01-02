@@ -18,14 +18,14 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB.svg" alt="Python">
   <img src="https://img.shields.io/badge/Safety-Fails%20Closed-red.svg" alt="Safety">
-  <img src="https://img.shields.io/badge/Tests-470%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-493%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.2.7-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
 
 ---
 
-> **誠実性チェック - 今日実際に動くもの:** 依存関係のないフライトリクエストコア（`coordinator.py` の `UavCoordinator`。すべてのディスパッチは `HYDRA-UMC-SDK` 自身の本物の `evaluate_job()` を通過する）、決定論的なリンク断ハートビートウォッチドッグ（`heartbeat.py` の `HeartbeatMonitor`）、および本物の MAVLink コマンドトランスポート（`mavlink_transport.py` の `MavlinkFlightControl`）は本物であり、470件の通過するユニットテストで検証されている（`python tools/build_test.py` - `test_coordinator.py`、`test_heartbeat.py`、`test_mavlink_transport.py`、および実際のものではなくプロトコルに忠実な手書きの MAVLink オートパイロットエミュレータに対してブリッジを動かす `test_mavlink_emulator.py`）。これらはいずれも、本物の `pymavlink` インストール、本物の無線・テレメトリーリンク、あるいは物理的な UAV・フライトコントローラに対しては検証されていない - `test_mavlink_transport.py` 独自の模擬 MAVLink 接続が `pymavlink` を完全に置き換えており（本物のライブラリがインストールされていなくてもこれらのテストは通過する）、実際の MAVLink・OSDK トランスポートがまだ選定・検証されていないため、実機向けの `run` コマンドもまだ存在しない。詳細は下記の「ロードマップと既知の制限」に既に明記されており、これまでに実際に出荷された内容は `CHANGELOG.md` を参照。
+> **誠実性チェック - 今日実際に動くもの:** 依存関係のないフライトリクエストコア（`coordinator.py` の `UavCoordinator`。すべてのディスパッチは `HYDRA-UMC-SDK` 自身の本物の `evaluate_job()` を通過する）、決定論的なリンク断ハートビートウォッチドッグ（`heartbeat.py` の `HeartbeatMonitor`）、および本物の MAVLink コマンドトランスポート（`mavlink_transport.py` の `MavlinkFlightControl`）は本物であり、493件の通過するユニットテストで検証されている（`python tools/build_test.py` - `test_coordinator.py`、`test_heartbeat.py`、`test_mavlink_transport.py`、および実際のものではなくプロトコルに忠実な手書きの MAVLink オートパイロットエミュレータに対してブリッジを動かす `test_mavlink_emulator.py`）。これらはいずれも、本物の `pymavlink` インストール、本物の無線・テレメトリーリンク、あるいは物理的な UAV・フライトコントローラに対しては検証されていない - `test_mavlink_transport.py` 独自の模擬 MAVLink 接続が `pymavlink` を完全に置き換えており（本物のライブラリがインストールされていなくてもこれらのテストは通過する）、実際の MAVLink・OSDK トランスポートがまだ選定・検証されていないため、実機向けの `run` コマンドもまだ存在しない。詳細は下記の「ロードマップと既知の制限」に既に明記されており、これまでに実際に出荷された内容は `CHANGELOG.md` を参照。
 
 > **安全性とセキュリティの現状:** このエコシステムは認証された安全システムではありません。ハードウェアの E-STOP 経路、ファームウェアが強制する制限やインターロックはまだありません。動作コマンドはベンチ上で実機を動かし、停止させました。対象は独自ファームウェアの Parol6 アーム、3D プリンター、CNC、ピックアンドプレース機です(レーザーは未実施)。CAN による停止チェーンは実装済みですが、コンピューター上でしか試験していません。ここでの停止はいずれも安全機能ではありません。ファームウェアイメージは CRC-32 と Ed25519 署名で検査し、リリースビルドは公開済みの開発用鍵を拒否します(リレーの先の URTC のブートローダーは共有鍵を使わなくなりました。メイン基板が公開鍵の表に対して Ed25519 のレコードを検証し、拡張ボードはメイン基板がそのイメージ自体を確認した場合にだけイメージをインストールします)。TLS と相互 TLS は任意で、既定では無効です。独自基板はまだ実装も試験もされていません。ここに書かれた内容を人の安全のために頼る前に、[セキュリティベースライン](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)と[脅威モデル](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)をお読みください。
 
@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.2.7` |
 | 成熟度 | 機能する |
-| テスト | 470 (`python tools/build_test.py`) |
+| テスト | 493 (`python tools/build_test.py`) |
 | 技術 | Python / MAVLink / HYDRA-UMC-SDK |
 | 実機での確認 | シミュレーションのみ：エミュレーター、模擬部品、シミュレーターで試験済み。このバージョンについて実機での動作記録はありません |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 | 領域 | 状態 | ここでの意味 |
 |---|---|---|
 | ソフトウェア | 🟡 | 主な目的では動作します。足りない点はこの README の正直さの確認に書かれています |
-| テスト | 🟢 | 自動テスト 470 件。変更のたびに実行されます |
+| テスト | 🟢 | 自動テスト 493 件。変更のたびに実行されます |
 | 実機 | 🟠 | シミュレーションのみ：エミュレーター、模擬部品、シミュレーターで試験済み。このバージョンについて実機での動作記録はありません |
 | 連携 | 🟠 | メッセージとルートは SDK の共通契約に照らして検証されていますが、実機と一緒に動かしたことはありません |
 | デプロイ | 🟠 | リリースとして公開されています。新しい環境へのインストールは文書化されていますが記録はありません |
@@ -120,7 +120,7 @@ flowchart LR
 * ✅ **`run` のリンク監視（既定ではオフ）と任意のシミュレーター確認:** `run --link-monitor`（または `HYDRA_UMC_BRIDGE_UAV_LINK_MONITOR=1`。`--link-timeout` または `HYDRA_UMC_BRIDGE_UAV_LINK_TIMEOUT_SECONDS`、既定 5 秒）は、`LinkedSink` を通して 1 本の `MavlinkLink` スレッドでリンクを読むため、`COMMAND_ACK` の待機とハートビートの監視が互いのメッセージを奪わなくなり、各ステータス行にリンクの状態（`OK` または `LOST`、無音の長さ、要求するフェイルセーフ）が付きます。`.github/workflows/sitl.yml`（手動実行のみ）は PX4 SITL コンテナーを起動して `tools/sitl_smoke.py` を実行し、シミュレーターのハートビートが聞こえ、ブリッジ自身も送信していれば合格です。*(実装済み、偽のリンクでテスト済み。シミュレーターのジョブは Actions で PX4 SITL に対して一度合格しましたが、実際のオートパイロットでは未実施です)*
 * ✅ **MQTT でのジョブ受信（既定はオフ）：** `run --mqtt-host <ブローカー>` は `hydra/bridges/uav/cmd/job` で 1 件のジョブを受け取ります（`config/uav.json` の `job_entry.enabled` または `HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY=1` で有効にした場合のみ）。保持された再送は無視し、大きすぎる・読めない・不正な内容は拒否し、同じ冪等キーは二度実行せず（帰還要求は再度転送）、オートパイロットが報告した状態を使って `UavCoordinator` で判断します。計画のみで、`cmd/job/result` の応答は `sent: false` となり、機体には何も届きません。*(実装済み、`tests/test_job_entry.py` で偽クライアントによりテスト済み。実際のブローカーでは未実行)*
 * ✅ **各写真の位置をデータレイクへ送れます（既定はオフ）：** `datalake.send_enabled` を有効にすると、撮影に成功したときの数値のみのサンプルが、`datalake.token_file` から読んだベアラートークンとともに `POST /ingest` へ送られます。`http://` のアドレスは `datalake.allow_remote` が許可しない限りループバックでなければならず、リダイレクトは決して辿らず、失敗した撮影は何も送らず、停止中または拒否するデータレイクはカウンターを増やすだけで例外にはなりません。*(実装済み、`tests/test_datalake_sender.py` で実ソケットと代替サーバーによりテスト済み。実際のデータレイクやカメラでは未実行)*
-* ✅ **グローバル停止に従う（出荷時はオン）:** `HYDRA_UMC_UAV_GLOBAL_STOP` が `0`、`false`、`no`、`off` のいずれでもない限り、ジョブ入口は `hydra/swarm/safety/estop` のサーバーの保持通知を読みます。それが `SAFE_STOP` の間、または読み取れない間は、機体に何かを求めるすべてのジョブ（アーム、離陸、地点への移動、ホバリングと撮影）を理由を付けて拒否し、その冪等性キーは未使用のままにします。ホームへの帰還、着陸、ディスアームは引き続き通すので、飛行中の機体は常に帰ってこられ、拒否を解くのは `READY` だけです。停止に従う設定で停止が通知されている間は、飛行中のドローンに位置の保持も要求します（`config/uav.json` の `global_stop.hold_position`、既定で有効）。モーターは停止しません。PX4、ArduPilot、機体では未テストです。*（実装済み、偽のブローカークライアントでテスト済み。実際のサーバーや機体では未実行）* サーバーは自身のスイッチがオンのときだけ停止を通知します（既定ではオフ）。通知がなければ何も拒否されません（厳格モードを除く）。ブローカーのアクセスリストを使う場合は、このブリッジのユーザーに `hydra/swarm/safety/estop` の購読も許可してください。実機では試していません。
+* ✅ **グローバル停止に従う（出荷時はオン）:** `HYDRA_UMC_UAV_GLOBAL_STOP` が `0`、`false`、`no`、`off` のいずれでもない限り、ジョブ入口は `hydra/swarm/safety/estop` のサーバーの保持通知を読みます。それが `SAFE_STOP` の間、または読み取れない間は、機体に何かを求めるすべてのジョブ（アーム、離陸、地点への移動、ホバリングと撮影）を理由を付けて拒否し、その冪等性キーは未使用のままにします。ホームへの帰還、着陸、ディスアームは引き続き通すので、飛行中の機体は常に帰ってこられ、拒否を解くのは `READY` だけです。停止に従う設定で停止が通知されている間は、飛行中のドローンに位置の保持も要求します（`config/uav.json` の `global_stop.hold_position`、既定で有効）。モーターは停止しません。PX4、ArduPilot、機体では未テストです。ジョブ入口がオフでも、`run` にブローカー（`--mqtt-host`）があれば停止に従います。その場合、ブリッジは停止トピックだけを購読し、ジョブは受け付けず、接続中の機体にはこれまでどおり位置の保持を求めます。*（実装済み、偽のブローカークライアントでテスト済み。実際のサーバーや機体では未実行）* サーバーは出荷時の設定で停止を通知します（`HYDRA_UMC_SAFETY_PUBLISH_STOP=0` でオフ）。ただし通知されるのはサーバーの MQTT ブリッジがオンの間だけです（既定ではオフ）。通知がなければ何も拒否されません（厳格モードを除く）。ブローカーのアクセスリストを使う場合は、このブリッジのユーザーに `hydra/swarm/safety/estop` の購読も許可してください。実機では試していません。
 
 ## 🔒 セキュリティと安全
 
@@ -179,7 +179,7 @@ hydra-umc-bridge-uav run --connection udpin:0.0.0.0:14550 --signing-key-file ~/u
 
 ## 🧪 テスト
 
-`python tools/build_test.py` で自動 `unittest` 470 件を実行します（各モジュールのコンパイルも行います）。テストにハードウェア、ネットワーク、オプションのパッケージは不要で、`paho-mqtt`・`pyserial`・ベンダーのライブラリが必要なものは代用品を使うか、パッケージがなければスキップされます。
+`python tools/build_test.py` で自動 `unittest` 493 件を実行します（各モジュールのコンパイルも行います）。テストにハードウェア、ネットワーク、オプションのパッケージは不要で、`paho-mqtt`・`pyserial`・ベンダーのライブラリが必要なものは代用品を使うか、パッケージがなければスキップされます。
 
 | テストファイル | テスト数 | 対象 |
 |---|---|---|
