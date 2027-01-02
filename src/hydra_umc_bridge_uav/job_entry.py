@@ -18,6 +18,8 @@ It can also follow the global stop of the server (`HYDRA_UMC_UAV_GLOBAL_STOP=1`,
 before the first announcement). While the last announcement says `SAFE_STOP`, or cannot be read, every job that asks the vehicle to do something (arm, take off, go to a point,
 hover and capture) is refused with the reason and does not use up its idempotency key; the requests that only bring it to a safe state (return to launch, land, disarm) go through, because
 a vehicle in the air must always be able to come home. Only a clear `READY` ends the refusal.
+With a `hold` function, an announced stop also calls it once, so that a vehicle in flight stays where it is (`global_stop.hold_position` in `config/uav.json`,
+on by default); nothing is resumed when the stop ends.
 Not run against a real broker or vehicle.
 """
 
@@ -26,6 +28,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from dataclasses import replace
 from typing import Callable, Protocol
 
@@ -67,12 +70,17 @@ class UavJobEntry:
         global_stop: GlobalStopGuard | GlobalStopSettings | None = None,
         policy: FlightPolicy | None = None,
         cell_source: str = "none",
+        hold: Callable[[], object] | None = None,
     ) -> None:
         """`cell_state` and `machine_state` are read for every job; the second one must be what the autopilot reported (None when unknown: the gate refuses flight phases)."""
         self._coordinator = coordinator
         self._cell_state = cell_state
         self._machine_state = machine_state
         self._sender = sender
+        # asks the vehicle to stay where it is when a global stop is announced; it runs on a thread of its own so that the network loop is not held
+        self._hold = hold
+        self._held = False
+        self.hold_thread: threading.Thread | None = None
         # where the cell state comes from, said in every answer: "none" is the built-in reading (READY, or FAULT while the link is lost), the others are the sources of the settings
         self._cell_source = cell_source
         # the flight policy (required envelope, human confirmation, chaining in flight); None keeps the entry as it was, the command line always builds one from the settings
@@ -106,6 +114,7 @@ class UavJobEntry:
         if topic == self.global_stop.topic and topic != JOB_TOPIC:
             # the announcement is retained on purpose: it is the state, not a replay of an order, so it is read whatever the flag says
             self.global_stop.observe(payload)
+            self._hold_if_stopped()
             return None
         if retained:
             return None
@@ -120,6 +129,29 @@ class UavJobEntry:
         except Exception:  # noqa: BLE001 - a broker that is gone must not end the loop either
             _LOG.exception("could not publish the answer")
         return answer
+
+    def _hold_if_stopped(self) -> None:
+        if not self.global_stop.blocks():
+            self._held = False
+            return
+        # once per stop: a return to launch or a landing ordered during the stop is not overridden by a repeated announcement
+        if self._hold is None or self._held:
+            return
+        self._held = True
+        self.hold_thread = threading.Thread(target=self._send_hold, name="uav-global-stop-hold", daemon=True)
+        self.hold_thread.start()
+
+    def _send_hold(self) -> None:
+        assert self._hold is not None
+        try:
+            result = self._hold()
+        except Exception:  # noqa: BLE001 - reported, and tried again at the next announcement
+            _LOG.exception("the global stop could not ask the vehicle to hold")
+            self._held = False
+            return
+        if not getattr(result, "sent", False):
+            _LOG.error("the vehicle did not take the hold of the global stop: %s", getattr(result, "reason", "no answer"))
+            self._held = False
 
     def _decide(self, payload: bytes) -> dict[str, object]:
         if len(payload) > MAX_PAYLOAD_BYTES:

@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--settings", default=None, help="config/uav.json (default: none, so every switch is at its default, off)")
     run.add_argument(
         "--mqtt-host", default=None,
-        help="MQTT broker to receive jobs from (hydra/bridges/uav/cmd/job); used only when job_entry.enabled is true in the settings (or HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY=1). Plan-only: the answers say what the gate decided and nothing is sent to the vehicle",
+        help="MQTT broker to receive jobs from (hydra/bridges/uav/cmd/job); used only when job_entry.enabled is true in the settings (or HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY=1). Plan-only: the answers say what the gate decided and no job is sent to the vehicle (with HYDRA_UMC_UAV_GLOBAL_STOP=1 an announced stop asks it to hold its position)",
     )
     run.add_argument("--mqtt-port", type=int, default=1883, help="MQTT broker port (default 1883)")
     return parser
@@ -125,7 +125,7 @@ def _status_line(heartbeat: GcsHeartbeat, out: TextIO, linked: LinkedSink | None
 
 
 def _open_job_entry(args: argparse.Namespace, host: str, linked: LinkedSink | None, mqtt_opener: Callable[..., object] | None, watch: Any = None) -> object | None:
-    """Start the MQTT job entry when the settings (or the environment) switch it on; None while it is off. Plan-only: nothing is sent to the vehicle."""
+    """Start the MQTT job entry when the settings (or the environment) switch it on; None while it is off. Plan-only: no job is sent to the vehicle (only the hold of a global stop)."""
     from hydra_umc_sdk.bridge_contract import CellState
     from hydra_umc_sdk.job_intake import IdempotencyStore
 
@@ -168,8 +168,17 @@ def _open_job_entry(args: argparse.Namespace, host: str, linked: LinkedSink | No
             used_file=settings.confirmation.used_file,
         )
     policy = FlightPolicy(settings.envelope, settings.confirmation, settings.phases, verifier)
+    # the one thing sent from here: when the global stop is followed and announced, the vehicle is asked to hold its position
+    hold: Callable[[], object] | None = None
+    if linked is not None and settings.global_stop.hold_position:
+        link = linked
+
+        def hold() -> object:
+            from .mavlink_transport import MavlinkFlightControl
+
+            return MavlinkFlightControl().hold(link, link.target_system, link.target_component)
     store = IdempotencyStore(settings.job_entry.idempotency_file) if settings.job_entry.idempotency_file else None
-    entry = UavJobEntry(UavCoordinator(store), cell_state, lambda: None, None, enabled=True, policy=policy, cell_source=settings.cell_state.source)
+    entry = UavJobEntry(UavCoordinator(store), cell_state, lambda: None, None, enabled=True, policy=policy, cell_source=settings.cell_state.source, hold=hold)
     # the watch exists only when the settings ask for the heartbeat to stop with the broker (off by default): without it the openers are called as before
     extra: dict[str, object] = {}
     if watch is not None and settings.job_entry.broker_loss_stops_heartbeat_s > 0:

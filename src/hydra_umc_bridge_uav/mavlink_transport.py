@@ -82,6 +82,7 @@ _MAV_CMD_NAV_RETURN_TO_LAUNCH = 20
 _MAV_CMD_NAV_LAND = 21
 _MAV_CMD_NAV_TAKEOFF = 22
 _MAV_CMD_DO_REPOSITION = 192
+_MAV_CMD_DO_PAUSE_CONTINUE = 193
 _MAV_CMD_COMPONENT_ARM_DISARM = 400
 _MAV_CMD_IMAGE_START_CAPTURE = 2000
 
@@ -541,6 +542,28 @@ class MavlinkFlightControl:
                 ack_timeout_seconds=ack_timeout_seconds, retries=safe_retries,
             )
         return MavlinkSendResult(False, f"no real MAV_CMD mapped for request {dispatch.request!r}")
+
+    def hold(
+        self,
+        sink: MavlinkCommandSink,
+        target_system: int,
+        target_component: int,
+        *,
+        ack_timeout_seconds: float = _DEFAULT_ACK_TIMEOUT_SECONDS,
+        retries: int = _DEFAULT_SAFE_RETRIES,
+    ) -> MavlinkSendResult:
+        """Ask the vehicle to stay where it is (never a disarm or a motor stop): MAV_CMD_DO_PAUSE_CONTINUE with param1=0, and when the autopilot does not
+        accept that, MAV_CMD_NAV_LOITER_UNLIM. Not run against PX4, ArduPilot or a vehicle."""
+        paused = self._send_one(
+            sink, target_system, target_component, _MAV_CMD_DO_PAUSE_CONTINUE,
+            ack_timeout_seconds=ack_timeout_seconds, param1=0, retries=retries,
+        )
+        if paused.sent:
+            return paused
+        return self._send_one(
+            sink, target_system, target_component, _MAV_CMD_NAV_LOITER_UNLIM,
+            ack_timeout_seconds=ack_timeout_seconds, param4=math.nan, retries=retries,
+        )
 
     @staticmethod
     def _send_one(

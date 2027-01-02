@@ -271,6 +271,16 @@ class PhaseSettings:
 
 
 @dataclass(frozen=True)
+class GlobalStopReaction:
+    # What `run` does when the global stop of the server is announced (followed only with HYDRA_UMC_UAV_GLOBAL_STOP=1): true (the default) asks the vehicle to hold its
+    # position; false only refuses new work. The motors are never stopped.
+    hold_position: bool = True
+
+    def problems(self) -> list[str]:
+        return [] if isinstance(self.hold_position, bool) else ["global_stop.hold_position must be true or false"]
+
+
+@dataclass(frozen=True)
 class UavSettings:
     mission: MissionSettings = field(default_factory=MissionSettings)
     camera: CameraSettings = field(default_factory=CameraSettings)
@@ -281,9 +291,10 @@ class UavSettings:
     confirmation: ConfirmationSettings = field(default_factory=ConfirmationSettings)
     phases: PhaseSettings = field(default_factory=PhaseSettings)
     cell_state: CellStateSettings = field(default_factory=CellStateSettings)
+    global_stop: GlobalStopReaction = field(default_factory=GlobalStopReaction)
 
     def problems(self) -> list[str]:
-        return self.mission.problems() + self.camera.problems() + self.twin.problems() + self.datalake.problems() + self.job_entry.problems() + self.envelope.problems() + self.confirmation.problems() + self.phases.problems() + self.cell_state.problems()
+        return self.mission.problems() + self.camera.problems() + self.twin.problems() + self.datalake.problems() + self.job_entry.problems() + self.envelope.problems() + self.confirmation.problems() + self.phases.problems() + self.cell_state.problems() + self.global_stop.problems()
 
 
 def load_settings(path: str | Path | None) -> UavSettings:
@@ -293,7 +304,7 @@ def load_settings(path: str | Path | None) -> UavSettings:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError("the settings must be a JSON object")
-    sections = {"mission": MissionSettings, "camera": CameraSettings, "twin": TwinSettings, "datalake": DatalakeSettings, "job_entry": JobEntrySettings, "envelope": EnvelopeSettings, "confirmation": ConfirmationSettings, "phases": PhaseSettings, "cell_state": CellStateSettings}
+    sections = {"mission": MissionSettings, "camera": CameraSettings, "twin": TwinSettings, "datalake": DatalakeSettings, "job_entry": JobEntrySettings, "envelope": EnvelopeSettings, "confirmation": ConfirmationSettings, "phases": PhaseSettings, "cell_state": CellStateSettings, "global_stop": GlobalStopReaction}
     unknown = sorted(set(raw) - set(sections))
     if unknown:
         raise ValueError(f"unknown settings sections: {', '.join(unknown)}")
