@@ -5,7 +5,6 @@
 # =============================================================================
 """An old answer is not the answer, coming home is repeated, what was validated is what goes out, and an old reading is not sent as the present."""
 
-import json
 import sqlite3
 import unittest
 from unittest import mock
