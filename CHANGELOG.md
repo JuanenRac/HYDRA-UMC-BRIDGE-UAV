@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A global stop now asks a drone to hold its position:** when `run` takes jobs over MQTT and follows the global stop (`HYDRA_UMC_UAV_GLOBAL_STOP=1`), an announced stop sends `MAV_CMD_DO_PAUSE_CONTINUE` (pause), and `MAV_CMD_NAV_LOITER_UNLIM` if that is not accepted, once per stop. The motors are never stopped and nothing is resumed by itself; return to launch and land still pass. On by default; `global_stop.hold_position: false` in `config/uav.json` switches it off. Tested with fakes only: **not tried with PX4, ArduPilot or a vehicle**. Not a safety function.
 - A command answer that was already waiting, or that comes from another system or component, is no longer taken as the confirmation; return to launch, land and disarm are repeated while nothing answers.
 - The flight policy hands the validated altitude and point to the sender, and a take-off without an altitude is refused.
 - The link monitor is on by default (`--no-link-monitor` turns it off, not while jobs are taken over MQTT), the heartbeat stops if its reader dies, and a race in the status line is gone.

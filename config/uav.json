@@ -62,5 +62,8 @@
     "public_key_file": "",
     "algorithm": "HMAC-SHA256",
     "key_id": ""
+  },
+  "global_stop": {
+    "hold_position": true
   }
 }
