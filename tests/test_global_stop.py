@@ -50,10 +50,10 @@ def answer(e: UavJobEntry, phase: JobPhase, key: str = "key-1") -> dict:
 
 
 class SwitchTests(unittest.TestCase):
-    def test_off_by_default_the_environment_name_is_uav(self) -> None:
+    def test_switched_off_and_the_environment_name_is_uav(self) -> None:
         self.assertEqual(GLOBAL_STOP_ENVIRONMENT_NAME, "UAV")
         with mock.patch.dict(os.environ, {ENABLE_ENVIRONMENT: "1"}):
-            os.environ.pop("HYDRA_UMC_UAV_GLOBAL_STOP", None)
+            os.environ["HYDRA_UMC_UAV_GLOBAL_STOP"] = "0"
             plain = UavJobEntry(UavCoordinator(), lambda: CellState.READY, lambda: MachineState.IDLE)
         self.assertFalse(plain.global_stop.enabled)
         self.assertEqual(plain.subscriptions(), [(JOB_TOPIC, 1)])

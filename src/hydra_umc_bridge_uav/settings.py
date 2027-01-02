@@ -272,7 +272,7 @@ class PhaseSettings:
 
 @dataclass(frozen=True)
 class GlobalStopReaction:
-    # What `run` does when the global stop of the server is announced (followed only with HYDRA_UMC_UAV_GLOBAL_STOP=1): true (the default) asks the vehicle to hold its
+    # What `run` does when the global stop of the server is announced (followed unless HYDRA_UMC_UAV_GLOBAL_STOP says 0, false, no or off): true (the default) asks the vehicle to hold its
     # position; false only refuses new work. The motors are never stopped.
     hold_position: bool = True
 

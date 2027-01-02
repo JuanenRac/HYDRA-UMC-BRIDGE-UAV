@@ -14,7 +14,7 @@ The entry decides; it does not fly. Without a `sender` the answer says `sent: fa
 
 Off by default (`job_entry.enabled` in `config/uav.json`, or `HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY=1`): when off the bridge subscribes to nothing and answers nothing.
 
-It can also follow the global stop of the server (`HYDRA_UMC_UAV_GLOBAL_STOP=1`, off by default; the topic is `HYDRA_UMC_UAV_GLOBAL_STOP_TOPIC`, `HYDRA_UMC_UAV_GLOBAL_STOP_STRICT=1` also refuses
+It also follows the global stop of the server (`HYDRA_UMC_UAV_GLOBAL_STOP=0`, false, no or off switches that off; the topic is `HYDRA_UMC_UAV_GLOBAL_STOP_TOPIC`, `HYDRA_UMC_UAV_GLOBAL_STOP_STRICT=1` also refuses
 before the first announcement). While the last announcement says `SAFE_STOP`, or cannot be read, every job that asks the vehicle to do something (arm, take off, go to a point,
 hover and capture) is refused with the reason and does not use up its idempotency key; the requests that only bring it to a safe state (return to launch, land, disarm) go through, because
 a vehicle in the air must always be able to come home. Only a clear `READY` ends the refusal.
@@ -25,6 +25,7 @@ Not run against a real broker or vehicle.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
@@ -33,7 +34,7 @@ from dataclasses import replace
 from typing import Callable, Protocol
 
 from hydra_umc_sdk.bridge_contract import CellState, MachineState
-from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings
+from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, settings_from_environment
 
 from .coordinator import UavCoordinator, UavDispatch
 from .flight_policy import FlightPolicy, validated_parameters
@@ -46,6 +47,15 @@ RESULT_TOPIC = f"{JOB_TOPIC}/result"
 ENABLE_ENVIRONMENT = "HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY"
 MAX_PAYLOAD_BYTES = 16 * 1024
 GLOBAL_STOP_ENVIRONMENT_NAME = "UAV"
+
+# Obeying the global stop is the factory setting: a host switches it off with one of these words in HYDRA_UMC_UAV_GLOBAL_STOP.
+GLOBAL_STOP_OFF_WORDS = frozenset({"0", "false", "no", "off"})
+
+
+def global_stop_settings_from_environment() -> GlobalStopSettings:
+    """The `HYDRA_UMC_UAV_GLOBAL_STOP*` switches of the host, with the stop obeyed unless the first one says 0, false, no or off."""
+    value = os.environ.get(f"HYDRA_UMC_{GLOBAL_STOP_ENVIRONMENT_NAME}_GLOBAL_STOP", "").strip().lower()
+    return dataclasses.replace(settings_from_environment(GLOBAL_STOP_ENVIRONMENT_NAME), enabled=value not in GLOBAL_STOP_OFF_WORDS)
 
 
 class MqttPublisher(Protocol):
@@ -86,13 +96,13 @@ class UavJobEntry:
         # the flight policy (required envelope, human confirmation, chaining in flight); None keeps the entry as it was, the command line always builds one from the settings
         self._policy = policy
         self.enabled = enabled_from_environment() if enabled is None else bool(enabled)
-        # follows the global stop that the server announces (hydra_umc_sdk.global_stop); off unless HYDRA_UMC_UAV_GLOBAL_STOP=1 or a guard is given
+        # follows the global stop that the server announces (hydra_umc_sdk.global_stop); on unless HYDRA_UMC_UAV_GLOBAL_STOP says 0, false, no or off, or a guard is given
         if isinstance(global_stop, GlobalStopGuard):
             self.global_stop = global_stop
         elif global_stop is not None:
             self.global_stop = GlobalStopGuard(global_stop)
         else:
-            self.global_stop = GlobalStopGuard.from_environment(GLOBAL_STOP_ENVIRONMENT_NAME)
+            self.global_stop = GlobalStopGuard(global_stop_settings_from_environment())
 
     def subscriptions(self) -> list[tuple[str, int]]:
         if not self.enabled:
