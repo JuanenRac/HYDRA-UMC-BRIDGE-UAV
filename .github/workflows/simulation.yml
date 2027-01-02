@@ -53,6 +53,9 @@ jobs:
           test_heartbeat
           test_mission_camera_twin
           test_sitl_smoke
+          test_sitl_mission
+          test_flight_policy
+          test_job_entry_autopilot
           test_sortie_scenarios
           test_job_entry
           test_datalake_sender

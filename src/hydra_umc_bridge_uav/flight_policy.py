@@ -61,6 +61,22 @@ def _parameter(parameters: Mapping[str, object], name: str) -> float | None:
     return value
 
 
+_SENT_PARAMETERS = {"TAKEOFF": ("takeoff_altitude_m",), "GOTO_WAYPOINT": ("waypoint_lat", "waypoint_lon", "waypoint_alt_m")}
+
+
+def validated_parameters(payload: Mapping[str, object], request: str) -> tuple[tuple[str, float], ...]:
+    """The numbers of the job that the sender of `request` takes, as numbers."""
+    parameters = payload.get("parameters")
+    if not isinstance(parameters, Mapping):
+        return ()
+    found = []
+    for name in _SENT_PARAMETERS.get(request, ()):
+        value = _parameter(parameters, name)
+        if value is not None:
+            found.append((name, value))
+    return tuple(found)
+
+
 class FlightPolicy:
     def __init__(
         self,
@@ -106,6 +122,10 @@ class FlightPolicy:
                 confirmation = self.verifier.verify(payload.get(CONFIRMATION_FIELD), action=request, job_id=job_id if isinstance(job_id, str) else "")
             except ConfirmationError as error:
                 return PolicyVerdict(False, str(error), request=request)
+        if request == "TAKEOFF":
+            parameters = payload.get("parameters")
+            if not isinstance(parameters, Mapping) or parameters.get("takeoff_altitude_m") is None:
+                return PolicyVerdict(False, "a takeoff needs parameters.takeoff_altitude_m: no altitude is assumed", request=request)
         state: MachineState | None = None
         if observed is MachineState.RUNNING and request in CHAINABLE:
             chained = self._chain_problem(envelope_on, confirmation)

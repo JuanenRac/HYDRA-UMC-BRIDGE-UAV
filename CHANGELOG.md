@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- A command answer that was already waiting, or that comes from another system or component, is no longer taken as the confirmation; return to launch, land and disarm are repeated while nothing answers.
+- The flight policy hands the validated altitude and point to the sender, and a take-off without an altitude is refused.
+- The link monitor is on by default (`--no-link-monitor` turns it off, not while jobs are taken over MQTT), the heartbeat stops if its reader dies, and a race in the status line is gone.
+- The link opens on the heartbeat of an autopilot (`--target-system` chooses it); a mission upload works through the watched link.
+- An ABORT is no longer lost when the key file is locked; a stale position is not sent to the digital twin (`twin.max_reading_age_s`); a settings path that does not exist is an error.
 - **A stop that arrives late still stops:** with signed commands on, an ABORT whose signature is good is acted on even after it has expired, and each one is logged as a warning that starts with `AUDIT`; any other expired job and a bad signature are refused as before. This comes with the SDK release 0.8.0.4: every reference to HYDRA-UMC-SDK in this repository names the tag v0.8.0.4. Tested with fakes, never with a machine.
 - **The signed commands switch is obeyed:** with `HYDRA_UMC_UAV_SIGNED_COMMANDS=yes` every `cmd/job` must be signed with the key in `HYDRA_UMC_UAV_COMMAND_KEY_FILE`, and without a usable key the bridge does not start. Before, the switch was accepted and unsigned jobs still ran. It stays off by default.
 - Repository structure: the number of automated tests shown in the tree and in the picture is the current one (470).

@@ -26,13 +26,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+from dataclasses import replace
 from typing import Callable, Protocol
 
 from hydra_umc_sdk.bridge_contract import CellState, MachineState
 from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings
 
 from .coordinator import UavCoordinator, UavDispatch
-from .flight_policy import FlightPolicy
+from .flight_policy import FlightPolicy, validated_parameters
 
 _LOG = logging.getLogger(__name__)
 
@@ -149,6 +150,8 @@ class UavJobEntry:
             if verdict.machine_state is not None:
                 machine_state = verdict.machine_state
         dispatch = self._coordinator.handle_message(raw, self._cell_state(), machine_state)
+        if dispatch.accepted and self._policy is not None:
+            dispatch = replace(dispatch, parameters=validated_parameters(raw, dispatch.request))
         answer: dict[str, object] = {"allowed": dispatch.accepted, "reason": dispatch.reason, "request": dispatch.request, "mode": dispatch.mode, "sent": False}
         if isinstance(job_id, str):
             answer["job_id"] = job_id

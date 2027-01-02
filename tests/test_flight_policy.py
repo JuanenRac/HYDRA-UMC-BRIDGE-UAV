@@ -51,6 +51,8 @@ class Client:
 
 
 def payload(phase: JobPhase, key: str, tok: str | None = None, parameters: dict | None = None, job_id: str = "job-1") -> bytes:
+    if parameters is None and phase is JobPhase.LOAD:
+        parameters = {"takeoff_altitude_m": "5"}  # a takeoff without an altitude is refused
     raw = job_to_dict(BridgeJob(job_id, key, "uav-1", phase, MachineState.IDLE, parameters or {}))
     if tok is not None:
         raw[CONFIRMATION_FIELD] = tok

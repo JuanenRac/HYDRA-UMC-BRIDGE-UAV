@@ -37,6 +37,8 @@ class UavDispatch:
     request: str
     reason: str
     mode: str = "plan-only"
+    # the numbers the flight policy validated; the sender uses these and not its own defaults
+    parameters: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -177,7 +179,8 @@ class UavCoordinator:
         return f"{IN_DOUBT_PREFIX}the first attempt of this job left no answer; the vehicle now reports {state.value} and the job is not run again"
 
     def _intake_remember(self, key: str, result: UavDispatch) -> None:
-        self._store.remember(key, f"{'accepted' if result.accepted else 'refused'}: {result.request}: {result.reason}")
+        # the intake's own remember: a locked or broken key file is logged and never takes back a request already decided
+        self._intake.remember(key, f"{'accepted' if result.accepted else 'refused'}: {result.request}: {result.reason}")
 
     def moves_the_vehicle(self, payload: Mapping[str, object]) -> bool:
         """True when the job in `payload` asks for anything but a safe-state request (return to launch, land, disarm).

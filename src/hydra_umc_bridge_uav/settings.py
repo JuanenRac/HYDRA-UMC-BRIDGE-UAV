@@ -63,6 +63,8 @@ class TwinSettings:
     robot_id: str = "uav-1"
     source: str = "real"
     min_interval_s: float = 0.2
+    # a reading older than this is not sent as the present; 0 turns the check off
+    max_reading_age_s: float = 5.0
     # The hand-over to HYDRA-UMC-TWIN (`serve --uav-input` there), off by default: where to post, the file with the token of its interlock routes, how long to wait.
     send_enabled: bool = False
     url: str = ""
@@ -79,6 +81,8 @@ class TwinSettings:
             found.append("twin.source must be 'real' or 'simulated'")
         if not (_number(self.min_interval_s) and self.min_interval_s >= 0):
             found.append("twin.min_interval_s must be a finite number, zero or more")
+        if not (_number(self.max_reading_age_s) and self.max_reading_age_s >= 0):
+            found.append("twin.max_reading_age_s must be a finite number, zero (off) or more")
         for name in ("send_enabled", "allow_remote"):
             if not isinstance(getattr(self, name), bool):
                 found.append(f"twin.{name} must be true or false")

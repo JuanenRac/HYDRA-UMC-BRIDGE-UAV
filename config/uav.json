@@ -13,6 +13,7 @@
     "robot_id": "uav-1",
     "source": "real",
     "min_interval_s": 0.2,
+    "max_reading_age_s": 5.0,
     "send_enabled": false,
     "url": "",
     "token_file": "",
