@@ -208,14 +208,14 @@
         {
           "name": "tests/",
           "desc": {
-            "en": "467 tests, with a MAVLink emulator",
-            "es": "467 pruebas, con un emulador MAVLink",
-            "de": "467 Tests, mit einem MAVLink-Emulator",
-            "fr": "467 tests, avec un émulateur MAVLink",
-            "it": "467 test, con un emulatore MAVLink",
-            "ja": "467 件（MAVLink エミュレーター付き）",
-            "zh": "467 项测试（含 MAVLink 模拟器）",
-            "pt": "467 testes, com um emulador MAVLink"
+            "en": "470 tests, with a MAVLink emulator",
+            "es": "470 pruebas, con un emulador MAVLink",
+            "de": "470 Tests, mit einem MAVLink-Emulator",
+            "fr": "470 tests, avec un émulateur MAVLink",
+            "it": "470 test, con un emulatore MAVLink",
+            "ja": "470 件（MAVLink エミュレーター付き）",
+            "zh": "470 项测试（含 MAVLink 模拟器）",
+            "pt": "470 testes, com um emulador MAVLink"
           }
         },
         {
