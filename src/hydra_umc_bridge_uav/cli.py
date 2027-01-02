@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--settings", default=None, help="config/uav.json (default: none, so every switch is at its default, off)")
     run.add_argument(
         "--mqtt-host", default=None,
-        help="MQTT broker to receive jobs from (hydra/bridges/uav/cmd/job); used only when job_entry.enabled is true in the settings (or HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY=1). Plan-only: the answers say what the gate decided and no job is sent to the vehicle (with HYDRA_UMC_UAV_GLOBAL_STOP=1 an announced stop asks it to hold its position)",
+        help="MQTT broker to receive jobs from (hydra/bridges/uav/cmd/job); used only when job_entry.enabled is true in the settings (or HYDRA_UMC_BRIDGE_UAV_JOB_ENTRY=1). Plan-only: the answers say what the gate decided and no job is sent to the vehicle (an announced global stop asks it to hold its position; HYDRA_UMC_UAV_GLOBAL_STOP=0 switches following it off)",
     )
     run.add_argument("--mqtt-port", type=int, default=1883, help="MQTT broker port (default 1883)")
     return parser

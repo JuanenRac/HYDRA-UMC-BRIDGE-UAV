@@ -60,7 +60,7 @@ class SwitchTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {ENABLE_ENVIRONMENT: "1"}):
             on = UavJobEntry(UavCoordinator(), lambda: CellState.READY, lambda: MachineState.IDLE)
         self.assertTrue(on.enabled)
-        self.assertEqual(on.subscriptions(), [(JOB_TOPIC, 1)])
+        self.assertEqual(on.subscriptions(), [(JOB_TOPIC, 1), ("hydra/swarm/safety/estop", 1)])
 
     def test_any_other_value_of_the_environment_leaves_it_off(self) -> None:
         for value in ("0", "true", "yes", ""):
@@ -201,7 +201,7 @@ class SettingsAndCliTests(unittest.TestCase):
         self.assertEqual((code, opened), (0, []))
         code, _ = go(json.dumps({"job_entry": {"enabled": True}}))
         self.assertEqual(code, 0)
-        self.assertEqual(opened, [("broker.local", 1883, True, [(JOB_TOPIC, 1)])])
+        self.assertEqual(opened, [("broker.local", 1883, True, [(JOB_TOPIC, 1), ("hydra/swarm/safety/estop", 1)])])
 
     def test_a_broker_that_cannot_be_reached_ends_the_run_with_a_clear_error_and_closes_the_link(self) -> None:
         import tempfile
